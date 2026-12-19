@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Link Library is a single, dependency-free HTML file (`bookmarks.html`) for managing bookmarks. No build, no server, no tests, no linter. To run it, open `bookmarks.html` directly in a Chromium-based browser (Edge/Chrome): it relies on the File System Access API (`showOpenFilePicker`, `showSaveFilePicker`, `FileSystemFileHandle.createWritable`), which Firefox/Safari don't support.
+Link Library is a single, dependency-free HTML file (`bookmarks.html`) for managing bookmarks. No build, no server, no tests, no linter. Open `bookmarks.html` directly in a browser (it's often in a synced cloud folder next to `bookmarks.json`; no cloud APIs are used). It must work in Chrome, Edge and Firefox, and must stay a single file with no libraries.
+
+The app has two save modes, chosen by `FSA = 'showOpenFilePicker' in window`:
+- **FSA (Chrome/Edge):** writes straight to the connected `bookmarks.json` through the File System Access API.
+- **Non-FSA (Firefox):** `#file` loads a JSON file through the hidden `#dfile` input. Data lives in localStorage, and `persist()` only sets the `dirty` flag (`localStorage['linklib-dirty']`). `#dl` downloads `bookmarks.json` (name from `localStorage['linklib-name']`) and clears the flag. The IndexedDB file handle is never used in this mode.
 
 The UI and README are in German. The app is bilingual (DE/EN).
 
@@ -21,7 +25,7 @@ The whole app (CSS, markup, JS) lives in about 19 very long, minified-style line
   1. The user's `bookmarks.json` on disk, written via the file handle in `persist()`.
   2. The file handle itself, stored in IndexedDB (`linklib` DB, `kv` store, key `file`) through `idb`/`loadH`/`saveH`, so the app can reconnect on reload. If permission has lapsed, `reconnect=true` and the file button turns into "reconnect".
   3. A `localStorage['linklib-cache']` copy of `data`, written on every `persist()` and loaded first at startup.
-  UI preferences are in `localStorage`: `llLang`, `llTheme`, `llSort`, `llGroup`.
+  In non-FSA mode, only layer 3 applies (see above). UI preferences are in `localStorage`: `llLang`, `llTheme`, `llSort`, `llGroup`.
 - **Mutation flow**: change `data`, then call `persist()`, then `render()`. `render()` rebuilds the item list from `results()` (filter + weighted search scoring + sort modes `rel/used/added/az/za/cat/domain`) and rebuilds the sidebar chips.
 - **Quick capture**: a bookmarklet (`#bml`) copies `LINKLIB\n<title>\n<url>` to the clipboard. `parse()` recognises that format both on the paste button and on a global `paste` event, then opens the add dialog.
 - **Import**: accepts `.json` (an array of bookmarks) or a Netscape/Edge favorites HTML export. The HTML is walked recursively through `DL/DT/H3`. The first folder becomes `cat` and deeper folders become tags, with root folders such as "Favoritenleiste"/"Favorites bar" dropped. Duplicates are skipped by normalized URL (trailing slash ignored).
